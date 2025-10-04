@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeContentPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.TextField
 import androidx.compose.material3.Button
@@ -21,11 +20,11 @@ import androidx.compose.ui.Alignment
 
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.bashkevich.firstaiagent.model.EMPTY_RESPONSE
-import com.bashkevich.firstaiagent.model.LlmResponse
+import com.bashkevich.firstaiagent.components.SimpleChatMessage
+import com.bashkevich.firstaiagent.components.StructuredResponseChatMessage
+import com.bashkevich.firstaiagent.model.ChatMessage
 
 @Composable
 fun HomeScreen(
@@ -49,7 +48,8 @@ fun HomeScreen(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Row(
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             TextField(
                 state = state.input,
@@ -63,53 +63,33 @@ fun HomeScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            val question = state.question
-            if (question.isNotBlank()) {
-                Text(
-                    text = question,
-                    modifier = Modifier.background(Color.Blue).padding(8.dp),
-                    color = Color.White,
-                )
+            state.messages.forEach { message ->
+                when (message) {
+                    is ChatMessage.User -> {
+                        SimpleChatMessage(
+                            modifier = Modifier.background(Color.Blue),
+                            message = message.content,
+                            textColor = Color.White
+                        )
+                    }
+                    is ChatMessage.Assistant -> {
+                        SimpleChatMessage(
+                            modifier = Modifier.background(Color.LightGray),
+                            message = message.content,
+                            textColor = Color.Black
+                        )
+                    }
+                    is ChatMessage.StructuredResponse->{
+                        StructuredResponseChatMessage(
+                            llmResponse = message.llmResponse
+                        )
+                    }
+                }
             }
             if (state.isResponseLoading) {
                 Text("Waiting for response...")
-            } else {
-                val response = state.response
-                if (response != EMPTY_RESPONSE) {
-                    ResponseWindow(
-                        llmResponse = response
-                    )
-                }
             }
         }
 
-    }
-}
-
-@Composable
-fun ResponseWindow(
-    llmResponse: LlmResponse
-) {
-    Column(
-        modifier = Modifier.background(Color.LightGray).padding(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        val textColor = Color.Black
-        Text(text = llmResponse.title, fontWeight = FontWeight.Bold, color = textColor)
-        Text(
-            text = """Достоинства:
-            |${llmResponse.pros.joinToString("\n") { "- $it" }}
-        """.trimMargin(), color = textColor
-        )
-        Text(
-            text = """Недостатки:
-            |${llmResponse.cons.joinToString("\n") { "- $it" }}
-            """.trimMargin(), color = textColor
-        )
-        Text(
-            text = """Вывод:
-            |${llmResponse.conclusion}
-        """.trimMargin(), color = textColor
-        )
     }
 }

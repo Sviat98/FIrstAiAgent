@@ -2,8 +2,7 @@ package com.bashkevich.firstaiagent.home
 
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Immutable
-import com.bashkevich.firstaiagent.model.EMPTY_RESPONSE
-import com.bashkevich.firstaiagent.model.LlmResponse
+import com.bashkevich.firstaiagent.model.ChatMessage
 
 import com.bashkevich.firstaiagent.mvi.UiAction
 import com.bashkevich.firstaiagent.mvi.UiEvent
@@ -17,16 +16,14 @@ sealed class HomeUiEvent : UiEvent {
 @Immutable
 data class HomeState(
     val input: TextFieldState,
-    val question: String,
     val isResponseLoading: Boolean,
-    val response: LlmResponse
+    val messages: List<ChatMessage>
 ) : UiState {
     companion object {
         fun initial() = HomeState(
             input = TextFieldState(""),
-            question = "",
             isResponseLoading = false,
-            response = EMPTY_RESPONSE
+            messages = emptyList()
         )
     }
 }

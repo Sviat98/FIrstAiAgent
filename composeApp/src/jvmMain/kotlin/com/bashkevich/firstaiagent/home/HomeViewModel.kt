@@ -1,12 +1,14 @@
 package com.bashkevich.firstaiagent.home
 
 import ai.koog.prompt.dsl.prompt
+import ai.koog.prompt.executor.clients.openai.OpenAIChatParams
 import ai.koog.prompt.executor.clients.openai.OpenAILLMClient
 import ai.koog.prompt.executor.clients.openai.OpenAIModels
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.lifecycle.viewModelScope
+import com.bashkevich.firstaiagent.model.ChatMessage
+import com.bashkevich.firstaiagent.model.ChatSettings
 import com.bashkevich.firstaiagent.model.LlmResponse
-import com.bashkevich.firstaiagent.model.SAMPLE_RESPONSE
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -26,10 +28,21 @@ class HomeViewModel : BaseViewModel<HomeState, HomeUiEvent, HomeAction>() {
     val actions: Flow<HomeAction>
         get() = super.action
 
+    init {
+        val firstMessage =
+            ChatMessage.Assistant(ChatSettings.firstMessage)
+
+        val messages = state.value.messages.toMutableList()
+
+        messages.add(firstMessage)
+
+        reduceState { oldState -> oldState.copy(messages = messages.toList()) }
+    }
+
     fun onEvent(uiEvent: HomeUiEvent) {
         // some feature-specific logic
-        when(uiEvent){
-            is HomeUiEvent.SendToLlm-> {
+        when (uiEvent) {
+            is HomeUiEvent.SendToLlm -> {
                 sendToLlm(uiEvent.input)
             }
         }
@@ -39,23 +52,60 @@ class HomeViewModel : BaseViewModel<HomeState, HomeUiEvent, HomeAction>() {
         viewModelScope.launch {
             val openAiApiKey = System.getenv("OPENAI_API_KEY")
 
-            val prompt = prompt("structured response") {
-                system("You know answers to all questions.")
+            val newUserMessage = ChatMessage.User(input)
 
-                user(input)
+            val messagesWithNewUserMessage = state.value.messages.toMutableList()
 
-                user("Always answer in form of this JSON: ${Json.encodeToString(SAMPLE_RESPONSE)}")
+            messagesWithNewUserMessage.add(newUserMessage)
+
+            reduceState { oldState ->
+                oldState.copy(
+                    input = TextFieldState(""),
+                    isResponseLoading = true,
+                    messages = messagesWithNewUserMessage.toList()
+                )
             }
+
+            val prompt =
+                prompt(
+                    id = "smartphone-consultant",
+                    params = OpenAIChatParams(stop = listOf(ChatSettings.stopSign), temperature = 0.7)
+                ) {
+                    system(ChatSettings.systemPrompt)
+                    val state = state.value
+                    state.messages.forEach { message ->
+                        when (message) {
+                            is ChatMessage.User -> user(message.content)
+                            is ChatMessage.Assistant -> assistant(message.content)
+                            else -> {}
+                        }
+                    }
+                }
 
             val openAIClient = OpenAILLMClient(openAiApiKey)
 
-            reduceState { oldState -> oldState.copy(input = TextFieldState(""), question = input, isResponseLoading = true) }
-            val result = openAIClient.execute(
-                prompt = prompt, model = OpenAIModels.Chat.GPT4o
+            val responseContent = openAIClient.execute(
+                prompt = prompt, model = OpenAIModels.Chat.GPT4o,
             ).joinToString("") { response -> response.content }
 
-            val llmResponse = Json.decodeFromString<LlmResponse>(result)
-            reduceState { oldState -> oldState.copy( response = llmResponse, isResponseLoading = false) }
+            val newAssistantMessage =  if (responseContent.startsWith(ChatSettings.successfulAnswerStart)){
+                val llmResponseString = responseContent.replace(ChatSettings.successfulAnswerStart,"")
+                val llmResponse = Json.decodeFromString<LlmResponse>(llmResponseString)
+                ChatMessage.StructuredResponse(llmResponse)
+            }else{
+                ChatMessage.Assistant(responseContent)
+            }
+
+            val messagesWithNewAssistantMessage = state.value.messages.toMutableList()
+
+            messagesWithNewAssistantMessage.add(newAssistantMessage)
+
+            reduceState { oldState ->
+                oldState.copy(
+                    isResponseLoading = false,
+                    messages = messagesWithNewAssistantMessage.toList()
+                )
+            }
         }
     }
 
