@@ -11,17 +11,21 @@ import com.bashkevich.firstaiagent.mvi.UiState
 @Immutable
 sealed class HomeUiEvent : UiEvent {
     class SendToLlm(val input: String): HomeUiEvent()
+    class SelectTemperature(val temperature: Double): HomeUiEvent()
+    object ClearHistory: HomeUiEvent()
 }
 
 @Immutable
 data class HomeState(
     val input: TextFieldState,
+    val temperature: Double,
     val isResponseLoading: Boolean,
     val messages: List<ChatMessage>
 ) : UiState {
     companion object {
         fun initial() = HomeState(
             input = TextFieldState(""),
+            temperature = 0.0,
             isResponseLoading = false,
             messages = emptyList()
         )

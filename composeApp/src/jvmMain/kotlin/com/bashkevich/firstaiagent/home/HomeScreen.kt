@@ -5,11 +5,15 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeContentPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.Icon
 import androidx.compose.material.TextField
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 
@@ -24,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bashkevich.firstaiagent.components.SimpleChatMessage
 import com.bashkevich.firstaiagent.components.StructuredResponseChatMessage
+import com.bashkevich.firstaiagent.components.TemperatureCombobox
 import com.bashkevich.firstaiagent.model.ChatMessage
 
 @Composable
@@ -51,11 +56,34 @@ fun HomeScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            val temperatures = listOf(0.0,0.7,1.2)
+            Text(
+                text = "Temperature:",
+            )
+            TemperatureCombobox(
+                temperatureOptions = temperatures,
+                currentTemperature = state.temperature,
+                onTemperatureChange = {temp -> viewModel.onEvent(HomeUiEvent.SelectTemperature(temp))}
+            )
+        }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
             TextField(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 64.dp),
                 state = state.input,
             )
+        }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
             Button(onClick = { viewModel.onEvent(HomeUiEvent.SendToLlm(state.input.text.toString())) }) {
                 Text("Send")
+            }
+            Button(onClick = { viewModel.onEvent(HomeUiEvent.ClearHistory) }) {
+                Icon(imageVector = Icons.Default.Delete, tint = Color.White, contentDescription = "Clear history")
             }
         }
         Column(
@@ -72,6 +100,7 @@ fun HomeScreen(
                             textColor = Color.White
                         )
                     }
+
                     is ChatMessage.Assistant -> {
                         SimpleChatMessage(
                             modifier = Modifier.background(Color.LightGray),
@@ -79,7 +108,8 @@ fun HomeScreen(
                             textColor = Color.Black
                         )
                     }
-                    is ChatMessage.StructuredResponse->{
+
+                    is ChatMessage.StructuredResponse -> {
                         StructuredResponseChatMessage(
                             llmResponse = message.llmResponse
                         )

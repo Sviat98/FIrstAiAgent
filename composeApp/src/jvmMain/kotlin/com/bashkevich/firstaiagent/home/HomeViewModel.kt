@@ -19,7 +19,9 @@ import com.bashkevich.firstaiagent.mvi.BaseViewModel
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 
-class HomeViewModel : BaseViewModel<HomeState, HomeUiEvent, HomeAction>() {
+class HomeViewModel(
+    private val openAIClient: OpenAILLMClient
+) : BaseViewModel<HomeState, HomeUiEvent, HomeAction>() {
 
     private val _state = MutableStateFlow(HomeState.initial())
     override val state: StateFlow<HomeState>
@@ -28,16 +30,6 @@ class HomeViewModel : BaseViewModel<HomeState, HomeUiEvent, HomeAction>() {
     val actions: Flow<HomeAction>
         get() = super.action
 
-    init {
-        val firstMessage =
-            ChatMessage.Assistant(ChatSettings.firstMessage)
-
-        val messages = state.value.messages.toMutableList()
-
-        messages.add(firstMessage)
-
-        reduceState { oldState -> oldState.copy(messages = messages.toList()) }
-    }
 
     fun onEvent(uiEvent: HomeUiEvent) {
         // some feature-specific logic
@@ -45,13 +37,27 @@ class HomeViewModel : BaseViewModel<HomeState, HomeUiEvent, HomeAction>() {
             is HomeUiEvent.SendToLlm -> {
                 sendToLlm(uiEvent.input)
             }
+            is HomeUiEvent.ClearHistory -> {
+                clearHistory()
+            }
+            is HomeUiEvent.SelectTemperature -> {
+                selectTemperature(uiEvent.temperature)
+            }
         }
     }
 
+    private fun selectTemperature(temperature: Double) {
+        reduceState { oldState -> oldState.copy(temperature = temperature) }
+    }
+
+    private fun clearHistory() {
+        reduceState { oldState -> oldState.copy(messages = emptyList()) }
+    }
+
+
+
     private fun sendToLlm(input: String) {
         viewModelScope.launch {
-            val openAiApiKey = System.getenv("OPENAI_API_KEY")
-
             val newUserMessage = ChatMessage.User(input)
 
             val messagesWithNewUserMessage = state.value.messages.toMutableList()
@@ -66,10 +72,12 @@ class HomeViewModel : BaseViewModel<HomeState, HomeUiEvent, HomeAction>() {
                 )
             }
 
+            val temperature = state.value.temperature
+
             val prompt =
                 prompt(
-                    id = "smartphone-consultant",
-                    params = OpenAIChatParams(stop = listOf(ChatSettings.stopSign), temperature = 0.7)
+                    id = "temperature-testing",
+                    params = OpenAIChatParams(temperature = temperature)
                 ) {
                     system(ChatSettings.systemPrompt)
                     val state = state.value
@@ -82,10 +90,8 @@ class HomeViewModel : BaseViewModel<HomeState, HomeUiEvent, HomeAction>() {
                     }
                 }
 
-            val openAIClient = OpenAILLMClient(openAiApiKey)
-
             val responseContent = openAIClient.execute(
-                prompt = prompt, model = OpenAIModels.Chat.GPT4o,
+                prompt = prompt, model = OpenAIModels.Chat.GPT4_1,
             ).joinToString("") { response -> response.content }
 
             val newAssistantMessage =  if (responseContent.startsWith(ChatSettings.successfulAnswerStart)){

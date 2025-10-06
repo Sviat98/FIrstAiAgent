@@ -6,7 +6,8 @@ object ChatSettings {
     val stopSign = "END_CONVERSATION"
     val successfulAnswerStart = "Я нашел нужный товар:"
 
-    val systemPrompt = """
+
+    private val smartphoneConsultantPrompt = """
         Ты продавец-консультант в магазине смартфонов. Отвечай на все вопросы на русском языке.
         К тебе будут обращаться клиенты, которым нужна помощь в выборе товара. Ты должен спросить оновные характеристики предполагаемого товара:
         - фирма-производитель
@@ -19,7 +20,13 @@ object ChatSettings {
         В случае нахождения товара в соответствии с запросами покупателя, начинай ответ с фразы $successfulAnswerStart, далее следует
         описание товара в формате JSON ${Json.encodeToString(SAMPLE_RESPONSE)}, после чего следует вставить $stopSign.
     """.trimIndent()
-    val firstMessage =
+
+    private val standardPrompt = """
+        Ты знаешь ответы на все вопросы. Отвечай пользователю на его вопрос на русском языке.
+    """.trimIndent()
+
+    val systemPrompt = standardPrompt
+    val firstSmartphoneAssistantMessage =
         "Привет! Я консультант по выбору смартфона! Какая цена (в белорусских рублях) является приемлемой для вас?"
 
 }
