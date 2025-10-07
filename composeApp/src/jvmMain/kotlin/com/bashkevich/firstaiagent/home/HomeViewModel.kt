@@ -4,6 +4,7 @@ import ai.koog.prompt.dsl.prompt
 import ai.koog.prompt.executor.clients.openai.OpenAIChatParams
 import ai.koog.prompt.executor.clients.openai.OpenAILLMClient
 import ai.koog.prompt.executor.clients.openai.OpenAIModels
+import ai.koog.prompt.llm.LLModel
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.lifecycle.viewModelScope
 import com.bashkevich.firstaiagent.model.ChatMessage
@@ -40,6 +41,9 @@ class HomeViewModel(
             is HomeUiEvent.ClearHistory -> {
                 clearHistory()
             }
+            is HomeUiEvent.SelectLlmModel -> {
+                selectLlmModel(uiEvent.llmModel)
+            }
             is HomeUiEvent.SelectTemperature -> {
                 selectTemperature(uiEvent.temperature)
             }
@@ -48,6 +52,10 @@ class HomeViewModel(
 
     private fun selectTemperature(temperature: Double) {
         reduceState { oldState -> oldState.copy(temperature = temperature) }
+    }
+
+    private fun selectLlmModel(llModel: LLModel) {
+        reduceState { oldState -> oldState.copy(llmModel = llModel) }
     }
 
     private fun clearHistory() {
@@ -72,11 +80,13 @@ class HomeViewModel(
                 )
             }
 
-            val temperature = state.value.temperature
+            val llmModel = state.value.llmModel
+
+            val temperature = if (llmModel == OpenAIModels.Chat.GPT5) 1.0 else state.value.temperature
 
             val prompt =
                 prompt(
-                    id = "temperature-testing",
+                    id = "model-testing",
                     params = OpenAIChatParams(temperature = temperature)
                 ) {
                     system(ChatSettings.systemPrompt)
@@ -90,16 +100,28 @@ class HomeViewModel(
                     }
                 }
 
-            val responseContent = openAIClient.execute(
-                prompt = prompt, model = OpenAIModels.Chat.GPT4_1,
-            ).joinToString("") { response -> response.content }
+
+            var totalOutputTokens = 0
+            var responseContent = ""
+
+            val startTime = System.currentTimeMillis()
+            openAIClient.execute(
+                prompt = prompt, model = llmModel,
+            ).map{ response ->
+                totalOutputTokens+=response.metaInfo.outputTokensCount ?: 0
+                responseContent += response.content
+            }
+
+            val endTime = System.currentTimeMillis()
+
+            val totalTime = endTime-startTime
 
             val newAssistantMessage =  if (responseContent.startsWith(ChatSettings.successfulAnswerStart)){
                 val llmResponseString = responseContent.replace(ChatSettings.successfulAnswerStart,"")
                 val llmResponse = Json.decodeFromString<LlmResponse>(llmResponseString)
-                ChatMessage.StructuredResponse(llmResponse)
+                ChatMessage.StructuredResponse(llmResponse = llmResponse, totalOutputTokens = totalOutputTokens, totalTime = totalTime )
             }else{
-                ChatMessage.Assistant(responseContent)
+                ChatMessage.Assistant(content = responseContent, totalOutputTokens = totalOutputTokens, totalTime = totalTime)
             }
 
             val messagesWithNewAssistantMessage = state.value.messages.toMutableList()

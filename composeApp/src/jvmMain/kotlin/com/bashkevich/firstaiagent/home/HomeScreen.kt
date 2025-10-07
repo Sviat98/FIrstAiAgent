@@ -1,5 +1,6 @@
 package com.bashkevich.firstaiagent.home
 
+import ai.koog.prompt.executor.clients.openai.OpenAIModels
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -26,6 +27,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.bashkevich.firstaiagent.components.AssistantChatMessage
+import com.bashkevich.firstaiagent.components.LlmModelCombobox
 import com.bashkevich.firstaiagent.components.SimpleChatMessage
 import com.bashkevich.firstaiagent.components.StructuredResponseChatMessage
 import com.bashkevich.firstaiagent.components.TemperatureCombobox
@@ -56,6 +59,22 @@ fun HomeScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            val llmModels = listOf(
+                OpenAIModels.CostOptimized.GPT4oMini,
+                OpenAIModels.Chat.GPT4o,
+                OpenAIModels.CostOptimized.GPT4_1Nano,
+                OpenAIModels.CostOptimized.GPT4_1Mini,
+                OpenAIModels.Chat.GPT4_1,
+                OpenAIModels.Chat.GPT5
+            )
+            Text(
+                text = "Model:",
+            )
+            LlmModelCombobox(
+                llmModelOptions = llmModels,
+                currentLlmModel = state.llmModel,
+                onLlmModelChange = {model -> viewModel.onEvent(HomeUiEvent.SelectLlmModel(model))}
+            )
             val temperatures = listOf(0.0,0.7,1.2)
             Text(
                 text = "Temperature:",
@@ -102,9 +121,9 @@ fun HomeScreen(
                     }
 
                     is ChatMessage.Assistant -> {
-                        SimpleChatMessage(
+                        AssistantChatMessage(
                             modifier = Modifier.background(Color.LightGray),
-                            message = message.content,
+                            message = message,
                             textColor = Color.Black
                         )
                     }

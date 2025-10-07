@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.bashkevich.firstaiagent.model.ChatMessage
 import com.bashkevich.firstaiagent.model.LlmResponse
 
 
@@ -25,6 +26,29 @@ fun SimpleChatMessage(
         color = textColor,
     )
 }
+
+@Composable
+fun AssistantChatMessage(
+    modifier: Modifier = Modifier,
+    message: ChatMessage.Assistant,
+    textColor: Color
+) {
+    Column(
+        modifier = Modifier.then(modifier).padding(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(
+            text = message.content,
+            color = textColor,
+        )
+        Text(
+            text = "Total output tokens: ${message.totalOutputTokens}, total time: ${message.totalTime.toDouble() / 1000} s",
+            color = textColor,
+        )
+    }
+
+}
+
 
 @Composable
 fun StructuredResponseChatMessage(

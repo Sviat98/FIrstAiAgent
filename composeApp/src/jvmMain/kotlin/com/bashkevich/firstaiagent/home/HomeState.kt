@@ -1,5 +1,7 @@
 package com.bashkevich.firstaiagent.home
 
+import ai.koog.prompt.executor.clients.openai.OpenAIModels
+import ai.koog.prompt.llm.LLModel
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Immutable
 import com.bashkevich.firstaiagent.model.ChatMessage
@@ -11,6 +13,7 @@ import com.bashkevich.firstaiagent.mvi.UiState
 @Immutable
 sealed class HomeUiEvent : UiEvent {
     class SendToLlm(val input: String): HomeUiEvent()
+    class SelectLlmModel(val llmModel: LLModel): HomeUiEvent()
     class SelectTemperature(val temperature: Double): HomeUiEvent()
     object ClearHistory: HomeUiEvent()
 }
@@ -18,6 +21,7 @@ sealed class HomeUiEvent : UiEvent {
 @Immutable
 data class HomeState(
     val input: TextFieldState,
+    val llmModel: LLModel,
     val temperature: Double,
     val isResponseLoading: Boolean,
     val messages: List<ChatMessage>
@@ -25,6 +29,7 @@ data class HomeState(
     companion object {
         fun initial() = HomeState(
             input = TextFieldState(""),
+            llmModel = OpenAIModels.Chat.GPT4_1,
             temperature = 0.0,
             isResponseLoading = false,
             messages = emptyList()
