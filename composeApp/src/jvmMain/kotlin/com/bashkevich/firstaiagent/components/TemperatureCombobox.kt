@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun TemperatureCombobox(
     modifier: Modifier = Modifier,
+    enabled: Boolean,
     temperatureOptions: List<Double>,
     currentTemperature: Double,
     onTemperatureChange: (Double) -> Unit
@@ -46,6 +47,7 @@ fun TemperatureCombobox(
                     onClick = {
                         expanded = true
                     },
+                    enabled = enabled
                 ) {
                     Icon(
                         imageVector = Icons.Default.ArrowDropDown,

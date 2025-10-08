@@ -25,7 +25,11 @@ object ChatSettings {
         Ты знаешь ответы на все вопросы. Отвечай пользователю на его вопрос на русском языке.
     """.trimIndent()
 
-    val systemPrompt = standardPrompt
+    private val solvingPuzzlesPrompt = """
+        Ты умеешь решать всевозможные математические и логические задачи,а также уравнения. Отвечай пользователю на его вопрос на русском языке.
+    """.trimIndent()
+
+    val systemPrompt = solvingPuzzlesPrompt
     val firstSmartphoneAssistantMessage =
         "Привет! Я консультант по выбору смартфона! Какая цена (в белорусских рублях) является приемлемой для вас?"
 

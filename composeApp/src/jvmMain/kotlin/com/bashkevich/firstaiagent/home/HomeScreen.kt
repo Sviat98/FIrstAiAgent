@@ -28,11 +28,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bashkevich.firstaiagent.components.AssistantChatMessage
+import com.bashkevich.firstaiagent.components.ChainOfThoughtsCombobox
 import com.bashkevich.firstaiagent.components.LlmModelCombobox
 import com.bashkevich.firstaiagent.components.SimpleChatMessage
 import com.bashkevich.firstaiagent.components.StructuredResponseChatMessage
 import com.bashkevich.firstaiagent.components.TemperatureCombobox
 import com.bashkevich.firstaiagent.model.ChatMessage
+import com.bashkevich.firstaiagent.model.stepByStepStrategy
+import com.bashkevich.firstaiagent.model.straightForwardStrategy
 
 @Composable
 fun HomeScreen(
@@ -67,24 +70,33 @@ fun HomeScreen(
                 OpenAIModels.Chat.GPT4_1,
                 OpenAIModels.Chat.GPT5
             )
+            val llmModel = state.llmModel
             Text(
                 text = "Model:",
             )
             LlmModelCombobox(
                 llmModelOptions = llmModels,
-                currentLlmModel = state.llmModel,
-                onLlmModelChange = {model -> viewModel.onEvent(HomeUiEvent.SelectLlmModel(model))}
+                currentLlmModel = llmModel,
+                onLlmModelChange = { model -> viewModel.onEvent(HomeUiEvent.SelectLlmModel(model)) }
             )
-            val temperatures = listOf(0.0,0.7,1.2)
+            val temperatures = listOf(0.0, 0.7, 1.0, 1.2)
             Text(
                 text = "Temperature:",
             )
             TemperatureCombobox(
                 temperatureOptions = temperatures,
                 currentTemperature = state.temperature,
-                onTemperatureChange = {temp -> viewModel.onEvent(HomeUiEvent.SelectTemperature(temp))}
+                enabled = llmModel != OpenAIModels.Chat.GPT5,
+                onTemperatureChange = { temp -> viewModel.onEvent(HomeUiEvent.SelectTemperature(temp)) }
             )
         }
+
+        val chainOfThoughtsStrategyOptions = listOf(straightForwardStrategy,stepByStepStrategy)
+        ChainOfThoughtsCombobox(
+            chainOfThoughtsStrategyOptions = chainOfThoughtsStrategyOptions,
+            currentChainOfThoughtsStrategy = state.chainOfThoughtsStrategy,
+            onChainOfThoughtsStrategyChange = { strategy -> viewModel.onEvent(HomeUiEvent.SelectChainOfThoughtsStrategy(strategy)) }
+        )
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp)
@@ -102,7 +114,11 @@ fun HomeScreen(
                 Text("Send")
             }
             Button(onClick = { viewModel.onEvent(HomeUiEvent.ClearHistory) }) {
-                Icon(imageVector = Icons.Default.Delete, tint = Color.White, contentDescription = "Clear history")
+                Icon(
+                    imageVector = Icons.Default.Delete,
+                    tint = Color.White,
+                    contentDescription = "Clear history"
+                )
             }
         }
         Column(

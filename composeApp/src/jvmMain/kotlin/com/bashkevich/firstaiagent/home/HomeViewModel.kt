@@ -7,6 +7,7 @@ import ai.koog.prompt.executor.clients.openai.OpenAIModels
 import ai.koog.prompt.llm.LLModel
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.lifecycle.viewModelScope
+import com.bashkevich.firstaiagent.model.ChainOfThoughtsStrategy
 import com.bashkevich.firstaiagent.model.ChatMessage
 import com.bashkevich.firstaiagent.model.ChatSettings
 import com.bashkevich.firstaiagent.model.LlmResponse
@@ -47,6 +48,9 @@ class HomeViewModel(
             is HomeUiEvent.SelectTemperature -> {
                 selectTemperature(uiEvent.temperature)
             }
+            is HomeUiEvent.SelectChainOfThoughtsStrategy -> {
+                selectChainOfThoughtsStrategy(uiEvent.chainOfThoughtsStrategy)
+            }
         }
     }
 
@@ -54,8 +58,15 @@ class HomeViewModel(
         reduceState { oldState -> oldState.copy(temperature = temperature) }
     }
 
-    private fun selectLlmModel(llModel: LLModel) {
-        reduceState { oldState -> oldState.copy(llmModel = llModel) }
+    private fun selectLlmModel(llmModel: LLModel) {
+        val state = state.value
+
+        val temperature = if (llmModel== OpenAIModels.Chat.GPT5) 1.0 else state.temperature
+        reduceState { oldState -> oldState.copy(llmModel = llmModel, temperature = temperature) }
+    }
+
+    private fun selectChainOfThoughtsStrategy(chainOfThoughtsStrategy: ChainOfThoughtsStrategy) {
+        reduceState { oldState -> oldState.copy(chainOfThoughtsStrategy = chainOfThoughtsStrategy) }
     }
 
     private fun clearHistory() {
@@ -82,11 +93,13 @@ class HomeViewModel(
 
             val llmModel = state.value.llmModel
 
-            val temperature = if (llmModel == OpenAIModels.Chat.GPT5) 1.0 else state.value.temperature
+            val temperature = state.value.temperature
+
+            val chainOfThoughtsStrategy = state.value.chainOfThoughtsStrategy
 
             val prompt =
                 prompt(
-                    id = "model-testing",
+                    id = "chain_of_thoughts",
                     params = OpenAIChatParams(temperature = temperature)
                 ) {
                     system(ChatSettings.systemPrompt)
@@ -98,6 +111,7 @@ class HomeViewModel(
                             else -> {}
                         }
                     }
+                    user(chainOfThoughtsStrategy.prompt)
                 }
 
 
