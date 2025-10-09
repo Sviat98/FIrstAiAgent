@@ -1,6 +1,5 @@
 package com.bashkevich.firstaiagent.components
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -10,8 +9,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.bashkevich.firstaiagent.model.ChatMessage
 import com.bashkevich.firstaiagent.model.LlmResponse
+import com.bashkevich.firstaiagent.model.SmartphoneComparisonResponse
+import com.bashkevich.firstaiagent.model.SmartphoneItemAnalysis
 
 
 @Composable
@@ -27,38 +27,17 @@ fun SimpleChatMessage(
     )
 }
 
-@Composable
-fun AssistantChatMessage(
-    modifier: Modifier = Modifier,
-    message: ChatMessage.Assistant,
-    textColor: Color
-) {
-    Column(
-        modifier = Modifier.then(modifier).padding(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Text(
-            text = message.content,
-            color = textColor,
-        )
-        Text(
-            text = "Total output tokens: ${message.totalOutputTokens}, total time: ${message.totalTime.toDouble() / 1000} s",
-            color = textColor,
-        )
-    }
-
-}
-
 
 @Composable
 fun StructuredResponseChatMessage(
-    llmResponse: LlmResponse
+    modifier: Modifier = Modifier,
+    llmResponse: LlmResponse,
+    textColor: Color
 ) {
     Column(
-        modifier = Modifier.background(Color.LightGray).padding(8.dp),
+        modifier = Modifier.then(modifier),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        val textColor = Color.Black
         Text(text = llmResponse.title, fontWeight = FontWeight.Bold, color = textColor)
         Text(
             text = """Достоинства:
@@ -73,6 +52,55 @@ fun StructuredResponseChatMessage(
         Text(
             text = """Вывод:
             |${llmResponse.conclusion}
+        """.trimMargin(), color = textColor
+        )
+    }
+}
+
+@Composable
+fun SmartphoneItemResponseChatMessage(
+    modifier: Modifier = Modifier,
+    smartphoneItem: SmartphoneItemAnalysis,
+    textColor: Color
+) {
+    Column(
+        modifier = Modifier.then(modifier),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(text = smartphoneItem.title, fontWeight = FontWeight.Bold, color = textColor)
+        Text(
+            text = """Достоинства:
+            |${smartphoneItem.pros.joinToString("\n") { "- $it" }}
+        """.trimMargin(), color = textColor
+        )
+        Text(
+            text = """Недостатки:
+            |${smartphoneItem.cons.joinToString("\n") { "- $it" }}
+            """.trimMargin(), color = textColor
+        )
+
+    }
+}
+
+@Composable
+fun SmartphoneAnalysisChatMessage(
+    modifier: Modifier = Modifier,
+    smartphoneComparisonResponse: SmartphoneComparisonResponse,
+    textColor: Color
+) {
+    Column(
+        modifier = Modifier.then(modifier),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        smartphoneComparisonResponse.smartphoneItems.forEach { item ->
+            SmartphoneItemResponseChatMessage(
+                smartphoneItem = item,
+                textColor = textColor
+            )
+        }
+        Text(
+            text = """Вывод:
+            |${smartphoneComparisonResponse.conclusion}
         """.trimMargin(), color = textColor
         )
     }

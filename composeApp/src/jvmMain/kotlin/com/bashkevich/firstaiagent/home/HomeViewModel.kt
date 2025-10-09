@@ -2,15 +2,22 @@ package com.bashkevich.firstaiagent.home
 
 import ai.koog.prompt.dsl.prompt
 import ai.koog.prompt.executor.clients.openai.OpenAIChatParams
-import ai.koog.prompt.executor.clients.openai.OpenAILLMClient
 import ai.koog.prompt.executor.clients.openai.OpenAIModels
+import ai.koog.prompt.executor.model.PromptExecutor
 import ai.koog.prompt.llm.LLModel
+import ai.koog.prompt.structure.executeStructured
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.lifecycle.viewModelScope
 import com.bashkevich.firstaiagent.model.ChainOfThoughtsStrategy
 import com.bashkevich.firstaiagent.model.ChatMessage
 import com.bashkevich.firstaiagent.model.ChatSettings
-import com.bashkevich.firstaiagent.model.LlmResponse
+import com.bashkevich.firstaiagent.model.SmartphoneComparisonResponse
+import com.bashkevich.firstaiagent.model.SmartphoneComparisonSettings
+import com.bashkevich.firstaiagent.model.SmartphoneResponseList
+import com.bashkevich.firstaiagent.model.SmartphoneShopAssistantSettings
+import com.bashkevich.firstaiagent.model.exampleSmartphones
+import com.bashkevich.firstaiagent.model.sampleSmartphoneComparison
+import com.bashkevich.firstaiagent.model.sampleSmartphoneComparisonResponse
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -22,7 +29,7 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 
 class HomeViewModel(
-    private val openAIClient: OpenAILLMClient
+    private val openAIPromptExecutor: PromptExecutor
 ) : BaseViewModel<HomeState, HomeUiEvent, HomeAction>() {
 
     private val _state = MutableStateFlow(HomeState.initial())
@@ -31,6 +38,18 @@ class HomeViewModel(
 
     val actions: Flow<HomeAction>
         get() = super.action
+
+    init {
+        val firstMessage = ChatMessage.Assistant(ChatSettings.firstSmartphoneAssistantMessage)
+
+        val state = state.value
+
+        val messages = state.messages.toMutableList()
+
+        messages.add(firstMessage)
+
+        reduceState { oldState -> oldState.copy(messages = messages.toList())}
+    }
 
 
     fun onEvent(uiEvent: HomeUiEvent) {
@@ -97,50 +116,55 @@ class HomeViewModel(
 
             val chainOfThoughtsStrategy = state.value.chainOfThoughtsStrategy
 
-            val prompt =
+            val smartphoneAssistantPrompt =
                 prompt(
-                    id = "chain_of_thoughts",
+                    id = "smartphone-shop-assistant",
                     params = OpenAIChatParams(temperature = temperature)
                 ) {
-                    system(ChatSettings.systemPrompt)
+                    system(SmartphoneShopAssistantSettings.systemPrompt)
                     val state = state.value
                     state.messages.forEach { message ->
                         when (message) {
                             is ChatMessage.User -> user(message.content)
-                            is ChatMessage.Assistant -> assistant(message.content)
                             else -> {}
                         }
                     }
-                    user(chainOfThoughtsStrategy.prompt)
                 }
 
+            val smartphoneItemsResponse = openAIPromptExecutor.executeStructured<SmartphoneResponseList>(
+                prompt = smartphoneAssistantPrompt,
+                model = llmModel,
+                examples = exampleSmartphones,
+            ).map { it.structure }.getOrDefault(exampleSmartphones.first())
 
-            var totalOutputTokens = 0
-            var responseContent = ""
 
-            val startTime = System.currentTimeMillis()
-            openAIClient.execute(
-                prompt = prompt, model = llmModel,
-            ).map{ response ->
-                totalOutputTokens+=response.metaInfo.outputTokensCount ?: 0
-                responseContent += response.content
-            }
+            val smartphoneComparatorPrompt =
+                prompt(
+                    id = "smartphone-comparison",
+                    params = OpenAIChatParams(temperature = temperature)
+                ) {
+                    system(SmartphoneComparisonSettings.systemPrompt)
+                    user(Json.encodeToString(smartphoneItemsResponse))
+                    val state = state.value
+                    state.messages.forEach { message ->
+                        when (message) {
+                            is ChatMessage.User -> user(message.content)
+                            else -> {}
+                        }
+                    }
+                }
 
-            val endTime = System.currentTimeMillis()
+            val smartphoneAnalysisResponse = openAIPromptExecutor.executeStructured<SmartphoneComparisonResponse>(
+                prompt = smartphoneComparatorPrompt,
+                model = llmModel,
+                examples = sampleSmartphoneComparisonResponse
+            ).map { it.structure }.getOrDefault(sampleSmartphoneComparison)
 
-            val totalTime = endTime-startTime
-
-            val newAssistantMessage =  if (responseContent.startsWith(ChatSettings.successfulAnswerStart)){
-                val llmResponseString = responseContent.replace(ChatSettings.successfulAnswerStart,"")
-                val llmResponse = Json.decodeFromString<LlmResponse>(llmResponseString)
-                ChatMessage.StructuredResponse(llmResponse = llmResponse, totalOutputTokens = totalOutputTokens, totalTime = totalTime )
-            }else{
-                ChatMessage.Assistant(content = responseContent, totalOutputTokens = totalOutputTokens, totalTime = totalTime)
-            }
+            val comparisonResultMessage = ChatMessage.SmartphoneAnalysisResult(smartphoneAnalysisResponse)
 
             val messagesWithNewAssistantMessage = state.value.messages.toMutableList()
 
-            messagesWithNewAssistantMessage.add(newAssistantMessage)
+            messagesWithNewAssistantMessage.add(comparisonResultMessage)
 
             reduceState { oldState ->
                 oldState.copy(

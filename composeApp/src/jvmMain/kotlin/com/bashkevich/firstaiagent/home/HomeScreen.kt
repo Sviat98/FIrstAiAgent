@@ -27,10 +27,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.bashkevich.firstaiagent.components.AssistantChatMessage
-import com.bashkevich.firstaiagent.components.ChainOfThoughtsCombobox
 import com.bashkevich.firstaiagent.components.LlmModelCombobox
 import com.bashkevich.firstaiagent.components.SimpleChatMessage
+import com.bashkevich.firstaiagent.components.SmartphoneAnalysisChatMessage
 import com.bashkevich.firstaiagent.components.StructuredResponseChatMessage
 import com.bashkevich.firstaiagent.components.TemperatureCombobox
 import com.bashkevich.firstaiagent.model.ChatMessage
@@ -92,11 +91,11 @@ fun HomeScreen(
         }
 
         val chainOfThoughtsStrategyOptions = listOf(straightForwardStrategy,stepByStepStrategy)
-        ChainOfThoughtsCombobox(
-            chainOfThoughtsStrategyOptions = chainOfThoughtsStrategyOptions,
-            currentChainOfThoughtsStrategy = state.chainOfThoughtsStrategy,
-            onChainOfThoughtsStrategyChange = { strategy -> viewModel.onEvent(HomeUiEvent.SelectChainOfThoughtsStrategy(strategy)) }
-        )
+//        ChainOfThoughtsCombobox(
+//            chainOfThoughtsStrategyOptions = chainOfThoughtsStrategyOptions,
+//            currentChainOfThoughtsStrategy = state.chainOfThoughtsStrategy,
+//            onChainOfThoughtsStrategyChange = { strategy -> viewModel.onEvent(HomeUiEvent.SelectChainOfThoughtsStrategy(strategy)) }
+//        )
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp)
@@ -130,23 +129,32 @@ fun HomeScreen(
                 when (message) {
                     is ChatMessage.User -> {
                         SimpleChatMessage(
-                            modifier = Modifier.background(Color.Blue),
+                            modifier = Modifier.background(Color.Blue).padding(8.dp),
                             message = message.content,
                             textColor = Color.White
                         )
                     }
 
                     is ChatMessage.Assistant -> {
-                        AssistantChatMessage(
-                            modifier = Modifier.background(Color.LightGray),
-                            message = message,
+                        SimpleChatMessage(
+                            modifier = Modifier.background(Color.LightGray).padding(8.dp),
+                            message = message.content,
                             textColor = Color.Black
                         )
                     }
 
                     is ChatMessage.StructuredResponse -> {
                         StructuredResponseChatMessage(
-                            llmResponse = message.llmResponse
+                            modifier = Modifier.background(Color.LightGray).padding(8.dp),
+                            llmResponse = message.llmResponse,
+                            textColor = Color.Black
+                        )
+                    }
+                    is ChatMessage.SmartphoneAnalysisResult->{
+                        SmartphoneAnalysisChatMessage(
+                            modifier = Modifier.background(Color.LightGray).padding(8.dp),
+                            smartphoneComparisonResponse = message.smartphoneComparisonResponse,
+                            textColor = Color.Black
                         )
                     }
                 }

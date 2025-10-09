@@ -33,7 +33,7 @@ data class HomeState(
     companion object {
         fun initial() = HomeState(
             input = TextFieldState(""),
-            llmModel = OpenAIModels.Chat.GPT4_1,
+            llmModel = OpenAIModels.CostOptimized.GPT4_1Mini,
             temperature = 0.7,
             chainOfThoughtsStrategy = straightForwardStrategy,
             isResponseLoading = false,
