@@ -1,4 +1,4 @@
-package com.bashkevich.firstaiagent.model
+package com.bashkevich.firstaiagent.model.agent
 object SmartphoneShopAssistantSettings {
     val systemPrompt = """Ты работаешь продавцом-консультантом в магазине смартфонов и все про них знаешь. Тебе на сход будут поступать различные модели смартфонов и (опционально) 
         |какие-то характеристики, которые для них важны (например, размер экрана, расход батареи, стоимость). 

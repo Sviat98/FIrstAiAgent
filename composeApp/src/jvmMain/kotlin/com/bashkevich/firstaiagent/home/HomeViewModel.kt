@@ -5,19 +5,17 @@ import ai.koog.prompt.executor.clients.openai.OpenAIChatParams
 import ai.koog.prompt.executor.clients.openai.OpenAIModels
 import ai.koog.prompt.executor.model.PromptExecutor
 import ai.koog.prompt.llm.LLModel
+import ai.koog.prompt.message.Message
 import ai.koog.prompt.structure.executeStructured
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.lifecycle.viewModelScope
 import com.bashkevich.firstaiagent.model.ChainOfThoughtsStrategy
 import com.bashkevich.firstaiagent.model.ChatMessage
-import com.bashkevich.firstaiagent.model.ChatSettings
-import com.bashkevich.firstaiagent.model.SmartphoneComparisonResponse
-import com.bashkevich.firstaiagent.model.SmartphoneComparisonSettings
-import com.bashkevich.firstaiagent.model.SmartphoneResponseList
-import com.bashkevich.firstaiagent.model.SmartphoneShopAssistantSettings
-import com.bashkevich.firstaiagent.model.exampleSmartphones
-import com.bashkevich.firstaiagent.model.sampleSmartphoneComparison
-import com.bashkevich.firstaiagent.model.sampleSmartphoneComparisonResponse
+import com.bashkevich.firstaiagent.model.agent.ConceptRetrieveAgentSettings
+import com.bashkevich.firstaiagent.model.agent.SummarisingAgentSettings
+import com.bashkevich.firstaiagent.model.agent.tokensForRussianSymbols
+import com.bashkevich.firstaiagent.model.concept.ConceptList
+import com.bashkevich.firstaiagent.model.concept.exampleConcepts
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -26,7 +24,6 @@ import kotlinx.coroutines.flow.Flow
 
 import com.bashkevich.firstaiagent.mvi.BaseViewModel
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.Json
 
 class HomeViewModel(
     private val openAIPromptExecutor: PromptExecutor
@@ -40,15 +37,7 @@ class HomeViewModel(
         get() = super.action
 
     init {
-        val firstMessage = ChatMessage.Assistant(ChatSettings.firstSmartphoneAssistantMessage)
-
-        val state = state.value
-
-        val messages = state.messages.toMutableList()
-
-        messages.add(firstMessage)
-
-        reduceState { oldState -> oldState.copy(messages = messages.toList())}
+        showInitialMessage()
     }
 
 
@@ -58,19 +47,35 @@ class HomeViewModel(
             is HomeUiEvent.SendToLlm -> {
                 sendToLlm(uiEvent.input)
             }
+
             is HomeUiEvent.ClearHistory -> {
                 clearHistory()
             }
+
             is HomeUiEvent.SelectLlmModel -> {
                 selectLlmModel(uiEvent.llmModel)
             }
+
             is HomeUiEvent.SelectTemperature -> {
                 selectTemperature(uiEvent.temperature)
             }
+
             is HomeUiEvent.SelectChainOfThoughtsStrategy -> {
                 selectChainOfThoughtsStrategy(uiEvent.chainOfThoughtsStrategy)
             }
         }
+    }
+
+    private fun showInitialMessage(){
+        val firstMessage = ChatMessage.Assistant(ConceptRetrieveAgentSettings.firstMessage)
+
+        val state = state.value
+
+        val messages = state.messages.toMutableList()
+
+        messages.add(firstMessage)
+
+        reduceState { oldState -> oldState.copy(messages = messages.toList()) }
     }
 
     private fun selectTemperature(temperature: Double) {
@@ -80,7 +85,7 @@ class HomeViewModel(
     private fun selectLlmModel(llmModel: LLModel) {
         val state = state.value
 
-        val temperature = if (llmModel== OpenAIModels.Chat.GPT5) 1.0 else state.temperature
+        val temperature = if (llmModel == OpenAIModels.Chat.GPT5) 1.0 else state.temperature
         reduceState { oldState -> oldState.copy(llmModel = llmModel, temperature = temperature) }
     }
 
@@ -90,8 +95,8 @@ class HomeViewModel(
 
     private fun clearHistory() {
         reduceState { oldState -> oldState.copy(messages = emptyList()) }
+        showInitialMessage()
     }
-
 
 
     private fun sendToLlm(input: String) {
@@ -116,55 +121,101 @@ class HomeViewModel(
 
             val chainOfThoughtsStrategy = state.value.chainOfThoughtsStrategy
 
-            val smartphoneAssistantPrompt =
-                prompt(
-                    id = "smartphone-shop-assistant",
-                    params = OpenAIChatParams(temperature = temperature)
-                ) {
-                    system(SmartphoneShopAssistantSettings.systemPrompt)
-                    val state = state.value
-                    state.messages.forEach { message ->
-                        when (message) {
-                            is ChatMessage.User -> user(message.content)
-                            else -> {}
-                        }
+            var userInputPrompt = ""
+
+            val sentences = Regex("[^.!?]+[.!?]+").findAll(input).map { it.value }.toList()
+
+            val totalInputTokens = input.length.tokensForRussianSymbols()
+
+            println("totalInputTokens: $totalInputTokens")
+
+            val maxTokensInChunk = 2000
+            var isNeedForSummarizing = false
+
+            if (totalInputTokens > maxTokensInChunk) {
+                val chunks = mutableListOf<String>()
+                var currentChunk = ""
+                isNeedForSummarizing = true
+
+                for (sentence in sentences) {
+                    val modifiedSentence = sentence.replace("\n", "").replace("\t", "").trim()
+                    val possibleChunk = currentChunk + modifiedSentence
+                    val tokensInPossibleChunk = possibleChunk.length.tokensForRussianSymbols()
+
+                    if (tokensInPossibleChunk > maxTokensInChunk) {
+                        chunks.add(currentChunk)
+                        currentChunk = modifiedSentence
+                    } else {
+                        currentChunk = possibleChunk
                     }
                 }
 
-            val smartphoneItemsResponse = openAIPromptExecutor.executeStructured<SmartphoneResponseList>(
-                prompt = smartphoneAssistantPrompt,
-                model = llmModel,
-                examples = exampleSmartphones,
-            ).map { it.structure }.getOrDefault(exampleSmartphones.first())
-
-
-            val smartphoneComparatorPrompt =
-                prompt(
-                    id = "smartphone-comparison",
-                    params = OpenAIChatParams(temperature = temperature)
-                ) {
-                    system(SmartphoneComparisonSettings.systemPrompt)
-                    user(Json.encodeToString(smartphoneItemsResponse))
-                    val state = state.value
-                    state.messages.forEach { message ->
-                        when (message) {
-                            is ChatMessage.User -> user(message.content)
-                            else -> {}
-                        }
-                    }
+                if (currentChunk.isNotEmpty()) {
+                    chunks.add(currentChunk)
                 }
 
-            val smartphoneAnalysisResponse = openAIPromptExecutor.executeStructured<SmartphoneComparisonResponse>(
-                prompt = smartphoneComparatorPrompt,
-                model = llmModel,
-                examples = sampleSmartphoneComparisonResponse
-            ).map { it.structure }.getOrDefault(sampleSmartphoneComparison)
+                println(chunks.size)
 
-            val comparisonResultMessage = ChatMessage.SmartphoneAnalysisResult(smartphoneAnalysisResponse)
+                for (chunk in chunks) {
+                    val summarizeResult = summarizeChunk(chunk)
+                    userInputPrompt += summarizeResult.joinToString("") { it.content }
+                }
+            } else {
+                userInputPrompt = input
+            }
+
+
+            val definitionRetrievalPrompt =
+                prompt(
+                    id = "retrieve-concepts",
+                    params = OpenAIChatParams(temperature = temperature)
+                ) {
+                    system(ConceptRetrieveAgentSettings.systemPrompt)
+                    user(userInputPrompt)
+                }
+
+            val conceptRetrieveResponse = openAIPromptExecutor.executeStructured<ConceptList>(
+                prompt = definitionRetrievalPrompt,
+                model = llmModel,
+                examples = exampleConcepts
+            )
+
+            val inputTokens =
+                conceptRetrieveResponse.map { it.message.metaInfo.inputTokensCount }.getOrDefault(0)
+                    ?: 0
+            val outputTokens = conceptRetrieveResponse.map { it.message.metaInfo.outputTokensCount }
+                .getOrDefault(0) ?: 0
+
+
+            val conceptRetrieveMessage = if (conceptRetrieveResponse.isSuccess) {
+                val conceptList = conceptRetrieveResponse.map { it.structure }.getOrNull()!!
+                if (conceptList.concepts.isEmpty()) {
+                    ChatMessage.AssistantWithTokens(
+                        content = "Понятий и определений в данном тексте нет.",
+                        inputTokens = inputTokens,
+                        outputTokens = outputTokens
+                    )
+                } else {
+                    val initialInputTokens = if(isNeedForSummarizing) totalInputTokens else inputTokens
+
+                    ChatMessage.ConceptRetrieveResult(
+                        conceptList = conceptList,
+                        initialInputTokens = initialInputTokens,
+                        inputTokens = inputTokens,
+                        outputTokens = outputTokens
+                    )
+                }
+            } else {
+                ChatMessage.AssistantWithTokens(
+                    content = "Понятий и определений в данном тексте нет.",
+                    inputTokens = inputTokens,
+                    outputTokens = outputTokens
+                )
+            }
 
             val messagesWithNewAssistantMessage = state.value.messages.toMutableList()
 
-            messagesWithNewAssistantMessage.add(comparisonResultMessage)
+            messagesWithNewAssistantMessage.add(conceptRetrieveMessage)
 
             reduceState { oldState ->
                 oldState.copy(
@@ -173,6 +224,25 @@ class HomeViewModel(
                 )
             }
         }
+    }
+
+    private suspend fun summarizeChunk(chunk: String): List<Message.Response> {
+        val temperature = state.value.temperature
+
+        val summaryAssistantPrompt =
+            prompt(
+                id = "make-summary",
+                params = OpenAIChatParams(temperature = temperature, maxTokens = 2500)
+            ) {
+                system(SummarisingAgentSettings.systemPrompt)
+                user(chunk)
+            }
+        val summaryResponse = openAIPromptExecutor.execute(
+            prompt = summaryAssistantPrompt,
+            model = OpenAIModels.CostOptimized.GPT4_1Mini,
+        )
+
+        return summaryResponse
     }
 
     private fun reduceState(reducer: (HomeState) -> HomeState) {

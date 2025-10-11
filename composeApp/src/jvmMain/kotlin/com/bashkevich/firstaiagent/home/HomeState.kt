@@ -34,7 +34,7 @@ data class HomeState(
         fun initial() = HomeState(
             input = TextFieldState(""),
             llmModel = OpenAIModels.CostOptimized.GPT4_1Mini,
-            temperature = 0.7,
+            temperature = 0.3,
             chainOfThoughtsStrategy = straightForwardStrategy,
             isResponseLoading = false,
             messages = emptyList()

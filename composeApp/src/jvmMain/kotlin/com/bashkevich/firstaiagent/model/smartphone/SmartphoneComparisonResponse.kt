@@ -1,4 +1,4 @@
-package com.bashkevich.firstaiagent.model
+package com.bashkevich.firstaiagent.model.smartphone
 
 import ai.koog.agents.core.tools.annotations.LLMDescription
 import kotlinx.serialization.SerialName
