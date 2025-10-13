@@ -1,4 +1,4 @@
-package com.bashkevich.firstaiagent.home
+package com.bashkevich.firstaiagent.screens.home
 
 import ai.koog.prompt.dsl.prompt
 import ai.koog.prompt.executor.clients.openai.OpenAIChatParams
