@@ -1,21 +1,21 @@
 package com.bashkevich.firstaiagent.screens.home
 
+import ai.koog.agents.core.agent.AIAgent
+import ai.koog.agents.mcp.McpToolRegistryProvider
 import ai.koog.prompt.dsl.prompt
 import ai.koog.prompt.executor.clients.openai.OpenAIChatParams
 import ai.koog.prompt.executor.clients.openai.OpenAIModels
 import ai.koog.prompt.executor.model.PromptExecutor
 import ai.koog.prompt.llm.LLModel
 import ai.koog.prompt.message.Message
-import ai.koog.prompt.structure.executeStructured
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.lifecycle.viewModelScope
 import com.bashkevich.firstaiagent.model.ChainOfThoughtsStrategy
 import com.bashkevich.firstaiagent.model.ChatMessage
-import com.bashkevich.firstaiagent.model.agent.ConceptRetrieveAgentSettings
+import com.bashkevich.firstaiagent.model.agent.McpServerIntegrationSettings
 import com.bashkevich.firstaiagent.model.agent.SummarisingAgentSettings
-import com.bashkevich.firstaiagent.model.agent.tokensForRussianSymbols
-import com.bashkevich.firstaiagent.model.concept.ConceptList
-import com.bashkevich.firstaiagent.model.concept.exampleConcepts
+import com.bashkevich.firstaiagent.model.tournament.domain.toDomain
+import com.bashkevich.firstaiagent.model.tournament.remote.TournamentListDto
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.Flow
 
 import com.bashkevich.firstaiagent.mvi.BaseViewModel
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.Json
 
 class HomeViewModel(
     private val openAIPromptExecutor: PromptExecutor
@@ -67,7 +68,7 @@ class HomeViewModel(
     }
 
     private fun showInitialMessage(){
-        val firstMessage = ChatMessage.Assistant(ConceptRetrieveAgentSettings.firstMessage)
+        val firstMessage = ChatMessage.Assistant(McpServerIntegrationSettings.firstMessage)
 
         val state = state.value
 
@@ -121,101 +122,38 @@ class HomeViewModel(
 
             val chainOfThoughtsStrategy = state.value.chainOfThoughtsStrategy
 
-            var userInputPrompt = ""
-
-            val sentences = Regex("[^.!?]+[.!?]+").findAll(input).map { it.value }.toList()
-
-            val totalInputTokens = input.length.tokensForRussianSymbols()
-
-            println("totalInputTokens: $totalInputTokens")
-
-            val maxTokensInChunk = 2000
-            var isNeedForSummarizing = false
-
-            if (totalInputTokens > maxTokensInChunk) {
-                val chunks = mutableListOf<String>()
-                var currentChunk = ""
-                isNeedForSummarizing = true
-
-                for (sentence in sentences) {
-                    val modifiedSentence = sentence.replace("\n", "").replace("\t", "").trim()
-                    val possibleChunk = currentChunk + modifiedSentence
-                    val tokensInPossibleChunk = possibleChunk.length.tokensForRussianSymbols()
-
-                    if (tokensInPossibleChunk > maxTokensInChunk) {
-                        chunks.add(currentChunk)
-                        currentChunk = modifiedSentence
-                    } else {
-                        currentChunk = possibleChunk
-                    }
-                }
-
-                if (currentChunk.isNotEmpty()) {
-                    chunks.add(currentChunk)
-                }
-
-                println(chunks.size)
-
-                for (chunk in chunks) {
-                    val summarizeResult = summarizeChunk(chunk)
-                    userInputPrompt += summarizeResult.joinToString("") { it.content }
-                }
-            } else {
-                userInputPrompt = input
-            }
-
-
-            val definitionRetrievalPrompt =
-                prompt(
-                    id = "retrieve-concepts",
-                    params = OpenAIChatParams(temperature = temperature)
-                ) {
-                    system(ConceptRetrieveAgentSettings.systemPrompt)
-                    user(userInputPrompt)
-                }
-
-            val conceptRetrieveResponse = openAIPromptExecutor.executeStructured<ConceptList>(
-                prompt = definitionRetrievalPrompt,
-                model = llmModel,
-                examples = exampleConcepts
+            val toolRegistry = McpToolRegistryProvider.fromTransport(
+                transport = McpToolRegistryProvider.defaultSseTransport(
+                    "http://localhost:8080/sse"
+                )
             )
 
-            val inputTokens =
-                conceptRetrieveResponse.map { it.message.metaInfo.inputTokensCount }.getOrDefault(0)
-                    ?: 0
-            val outputTokens = conceptRetrieveResponse.map { it.message.metaInfo.outputTokensCount }
-                .getOrDefault(0) ?: 0
+            // Create the agent
+            val agent = AIAgent(
+                executor = openAIPromptExecutor,
+                systemPrompt = McpServerIntegrationSettings.systemPrompt,
+                llmModel = llmModel,
+                toolRegistry = toolRegistry,
+            )
 
+            val result = agent.run(input)
 
-            val conceptRetrieveMessage = if (conceptRetrieveResponse.isSuccess) {
-                val conceptList = conceptRetrieveResponse.map { it.structure }.getOrNull()!!
-                if (conceptList.concepts.isEmpty()) {
-                    ChatMessage.AssistantWithTokens(
-                        content = "Понятий и определений в данном тексте нет.",
-                        inputTokens = inputTokens,
-                        outputTokens = outputTokens
-                    )
-                } else {
-                    val initialInputTokens = if(isNeedForSummarizing) totalInputTokens else inputTokens
+            println(result);
 
-                    ChatMessage.ConceptRetrieveResult(
-                        conceptList = conceptList,
-                        initialInputTokens = initialInputTokens,
-                        inputTokens = inputTokens,
-                        outputTokens = outputTokens
-                    )
-                }
-            } else {
-                ChatMessage.AssistantWithTokens(
-                    content = "Понятий и определений в данном тексте нет.",
-                    inputTokens = inputTokens,
-                    outputTokens = outputTokens
-                )
+            val tournamentList = Json.decodeFromString<TournamentListDto>(result).tournaments.map {
+                it.toDomain()
             }
 
+//            val mcpIntegrationResponse = openAIPromptExecutor.execute(
+//                prompt = mcpIntegrationPrompt,
+//                model = llmModel,
+//                tools = toolRegistry
+//            ).joinToString("") { it.content }
+
+            val newAssistantMessage  = ChatMessage.TournamentList(tournamentList)
             val messagesWithNewAssistantMessage = state.value.messages.toMutableList()
 
-            messagesWithNewAssistantMessage.add(conceptRetrieveMessage)
+            messagesWithNewAssistantMessage.add(newAssistantMessage)
 
             reduceState { oldState ->
                 oldState.copy(

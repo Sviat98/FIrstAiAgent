@@ -2,6 +2,7 @@ package com.bashkevich.firstaiagent.model
 
 import com.bashkevich.firstaiagent.model.concept.ConceptList
 import com.bashkevich.firstaiagent.model.smartphone.SmartphoneComparisonResponse
+import com.bashkevich.firstaiagent.model.tournament.domain.Tournament
 
 sealed interface ChatMessage {
     data class User(val content: String) : ChatMessage
@@ -13,6 +14,8 @@ sealed interface ChatMessage {
     ) : ChatMessage
 
     data class StructuredResponse(val llmResponse: LlmResponse) : ChatMessage
+
+    data class TournamentList(val tournaments: List<Tournament>) : ChatMessage
 
     data class ConceptRetrieveResult(
         val conceptList: ConceptList,

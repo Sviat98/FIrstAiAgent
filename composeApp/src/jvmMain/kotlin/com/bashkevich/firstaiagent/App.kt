@@ -5,8 +5,8 @@ import androidx.compose.runtime.*
 import com.bashkevich.firstaiagent.di.appModule
 import com.bashkevich.firstaiagent.di.homeModule
 import com.bashkevich.firstaiagent.di.mcpToolsModule
-import com.bashkevich.firstaiagent.screens.mcp.McpToolsScreen
-import com.bashkevich.firstaiagent.screens.mcp.McpToolsViewModel
+import com.bashkevich.firstaiagent.screens.home.HomeScreen
+import com.bashkevich.firstaiagent.screens.home.HomeViewModel
 import org.jetbrains.compose.ui.tooling.preview.Preview
 
 import org.koin.compose.KoinMultiplatformApplication
@@ -22,14 +22,14 @@ fun App() {
        modules(appModule,homeModule, mcpToolsModule)
     }){
         MaterialTheme {
-//            val homeViewModel = koinViewModel<HomeViewModel>()
-//            HomeScreen(
-//                viewModel = homeViewModel
-//            )
-            val mcpToolsViewModel = koinViewModel<McpToolsViewModel>()
-            McpToolsScreen(
-                viewModel = mcpToolsViewModel
+            val homeViewModel = koinViewModel<HomeViewModel>()
+            HomeScreen(
+                viewModel = homeViewModel
             )
+//            val mcpToolsViewModel = koinViewModel<McpToolsViewModel>()
+//            McpToolsScreen(
+//                viewModel = mcpToolsViewModel
+//            )
         }
     }
 
