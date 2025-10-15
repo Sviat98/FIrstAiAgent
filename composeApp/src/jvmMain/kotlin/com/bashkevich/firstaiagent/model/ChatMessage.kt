@@ -17,6 +17,9 @@ sealed interface ChatMessage {
 
     data class TournamentList(val tournaments: List<Tournament>) : ChatMessage
 
+    data class TournamentItem(val tournament: Tournament) : ChatMessage
+
+
     data class ConceptRetrieveResult(
         val conceptList: ConceptList,
         val initialInputTokens: Int,

@@ -28,7 +28,6 @@ fun TournamentItemChatMessage(
         Text(
             text = "Статус: ${tournament.status.mapToDisplayedString()}", color = textColor
         )
-
     }
 }
 

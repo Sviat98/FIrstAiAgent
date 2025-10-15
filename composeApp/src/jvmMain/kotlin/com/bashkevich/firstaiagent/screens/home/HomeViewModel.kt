@@ -12,10 +12,12 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.lifecycle.viewModelScope
 import com.bashkevich.firstaiagent.model.ChainOfThoughtsStrategy
 import com.bashkevich.firstaiagent.model.ChatMessage
+import com.bashkevich.firstaiagent.model.agent.FullTimeSummaryAgentSettings
 import com.bashkevich.firstaiagent.model.agent.McpServerIntegrationSettings
 import com.bashkevich.firstaiagent.model.agent.SummarisingAgentSettings
+import com.bashkevich.firstaiagent.model.tournament.domain.TournamentAmountDto
 import com.bashkevich.firstaiagent.model.tournament.domain.toDomain
-import com.bashkevich.firstaiagent.model.tournament.remote.TournamentListDto
+import com.bashkevich.firstaiagent.model.tournament.remote.TournamentDto
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -23,6 +25,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.Flow
 
 import com.bashkevich.firstaiagent.mvi.BaseViewModel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 
@@ -39,6 +43,43 @@ class HomeViewModel(
 
     init {
         showInitialMessage()
+
+        launchSummaryAgent()
+    }
+
+    private fun launchSummaryAgent() {
+        viewModelScope.launch {
+
+            val toolRegistry = McpToolRegistryProvider.fromTransport(
+                transport = McpToolRegistryProvider.defaultSseTransport(
+                    "http://localhost:8080/sse"
+                )
+            )
+
+
+            while (isActive) {
+                // Create the agent
+                val agent = AIAgent(
+                    executor = openAIPromptExecutor,
+                    systemPrompt = FullTimeSummaryAgentSettings.systemPrompt,
+                    llmModel = OpenAIModels.CostOptimized.GPT4oMini,
+                    toolRegistry = toolRegistry,
+                )
+
+                val result = agent.run("Сколько турниров сейчас всего?")
+
+                val state = state.value
+
+                val tournamentAmountDto = Json.decodeFromString<TournamentAmountDto>(result)
+
+                val messages = state.messages.toMutableList()
+
+                messages.add(ChatMessage.Assistant("Всего турниров: ${tournamentAmountDto.totalTournaments}"))
+
+                reduceState { oldState -> oldState.copy(messages = messages.toList()) }
+                delay(3_600_000)
+            }
+        }
     }
 
 
@@ -67,7 +108,7 @@ class HomeViewModel(
         }
     }
 
-    private fun showInitialMessage(){
+    private fun showInitialMessage() {
         val firstMessage = ChatMessage.Assistant(McpServerIntegrationSettings.firstMessage)
 
         val state = state.value
@@ -133,6 +174,7 @@ class HomeViewModel(
                 executor = openAIPromptExecutor,
                 systemPrompt = McpServerIntegrationSettings.systemPrompt,
                 llmModel = llmModel,
+                temperature = temperature,
                 toolRegistry = toolRegistry,
             )
 
@@ -140,9 +182,9 @@ class HomeViewModel(
 
             println(result);
 
-            val tournamentList = Json.decodeFromString<TournamentListDto>(result).tournaments.map {
-                it.toDomain()
-            }
+//            val tournamentList = Json.decodeFromString<TournamentListDto>(result).tournaments.map {
+//                it.toDomain()
+//            }
 
 //            val mcpIntegrationResponse = openAIPromptExecutor.execute(
 //                prompt = mcpIntegrationPrompt,
@@ -150,7 +192,26 @@ class HomeViewModel(
 //                tools = toolRegistry
 //            ).joinToString("") { it.content }
 
-            val newAssistantMessage  = ChatMessage.TournamentList(tournamentList)
+            //val newAssistantMessage  = ChatMessage.TournamentList(tournamentList)
+
+            val newAssistantMessage = when {
+                result.contains("total_tournaments") -> {
+                    val tournamentAmountDto = Json.decodeFromString<TournamentAmountDto>(result)
+                    ChatMessage.Assistant("Всего турниров: ${tournamentAmountDto.totalTournaments}")
+                }
+                result.startsWith('{')->{
+                    val newTournamentDto = Json.decodeFromString<TournamentDto>(result)
+                    val newTournament = newTournamentDto.toDomain()
+
+                    ChatMessage.TournamentItem(newTournament)
+                }
+
+                else -> {
+                    ChatMessage.Assistant(result)
+
+                }
+            }
+
             val messagesWithNewAssistantMessage = state.value.messages.toMutableList()
 
             messagesWithNewAssistantMessage.add(newAssistantMessage)
