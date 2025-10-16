@@ -15,6 +15,7 @@ import com.bashkevich.firstaiagent.model.ChatMessage
 import com.bashkevich.firstaiagent.model.agent.FullTimeSummaryAgentSettings
 import com.bashkevich.firstaiagent.model.agent.McpServerIntegrationSettings
 import com.bashkevich.firstaiagent.model.agent.SummarisingAgentSettings
+import com.bashkevich.firstaiagent.model.match.remote.MatchListDto
 import com.bashkevich.firstaiagent.model.tournament.domain.TournamentAmountDto
 import com.bashkevich.firstaiagent.model.tournament.domain.toDomain
 import com.bashkevich.firstaiagent.model.tournament.remote.TournamentDto
@@ -25,6 +26,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.Flow
 
 import com.bashkevich.firstaiagent.mvi.BaseViewModel
+import com.bashkevich.tennisscorekeeper.model.match.domain.toDomain
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -43,8 +45,6 @@ class HomeViewModel(
 
     init {
         showInitialMessage()
-
-        launchSummaryAgent()
     }
 
     private fun launchSummaryAgent() {
@@ -198,6 +198,10 @@ class HomeViewModel(
                 result.contains("total_tournaments") -> {
                     val tournamentAmountDto = Json.decodeFromString<TournamentAmountDto>(result)
                     ChatMessage.Assistant("Всего турниров: ${tournamentAmountDto.totalTournaments}")
+                }
+                result.contains("matches") -> {
+                    val matches = Json.decodeFromString<MatchListDto>(result).matches.map { it.toDomain() }
+                    ChatMessage.MatchList(matches)
                 }
                 result.startsWith('{')->{
                     val newTournamentDto = Json.decodeFromString<TournamentDto>(result)

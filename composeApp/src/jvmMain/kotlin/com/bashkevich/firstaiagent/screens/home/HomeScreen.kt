@@ -34,6 +34,7 @@ import com.bashkevich.firstaiagent.components.message.SmartphoneAnalysisChatMess
 import com.bashkevich.firstaiagent.components.message.StructuredResponseChatMessage
 import com.bashkevich.firstaiagent.components.TemperatureCombobox
 import com.bashkevich.firstaiagent.components.message.ConceptListChatMessage
+import com.bashkevich.firstaiagent.components.message.MatchListChatMessage
 import com.bashkevich.firstaiagent.components.message.SimpleChatWithTokensMessage
 import com.bashkevich.firstaiagent.components.message.TournamentItemChatMessage
 import com.bashkevich.firstaiagent.components.message.TournamentListChatMessage
@@ -186,6 +187,13 @@ fun HomeScreen(
                         TournamentItemChatMessage(
                             modifier = Modifier.background(Color.LightGray).padding(8.dp),
                             tournament = message.tournament,
+                            textColor = Color.Black
+                        )
+                    }
+                    is ChatMessage.MatchList->{
+                        MatchListChatMessage(
+                            modifier = Modifier.background(Color.LightGray).padding(8.dp),
+                            matches = message.matches,
                             textColor = Color.Black
                         )
                     }
